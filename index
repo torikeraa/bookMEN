@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>冊子PDF 面付けツール</title>
+
+  <style>
+    :root{
+      --bg: #0b1220;
+      --card: rgba(255,255,255,.06);
+      --card2: rgba(255,255,255,.08);
+      --border: rgba(255,255,255,.12);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.68);
+      --muted2: rgba(255,255,255,.55);
+      --accent: #7c5cff;
+      --accent2:#00d4ff;
+      --good:#39d98a;
+      --bad:#ff5c7a;
+      --shadow: 0 18px 50px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body{
+      margin:0;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background:
+        radial-gradient(1000px 600px at 20% 10%, rgba(124,92,255,.35), transparent 60%),
+        radial-gradient(900px 500px at 80% 20%, rgba(0,212,255,.25), transparent 55%),
+        radial-gradient(1200px 700px at 50% 100%, rgba(57,217,138,.18), transparent 65%),
+        var(--bg);
+      min-height: 100vh;
+    }
+
+    .wrap{
+      width: min(980px, 92vw);
+      margin: 34px auto 60px;
+    }
+
+    header{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+    }
+
+    h1{
+      margin:0;
+      font-size: clamp(22px, 3.2vw, 32px);
+      letter-spacing: .2px;
+    }
+
+    .subtitle{
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 880px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.04));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .card h2{
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: rgba(255,255,255,.88);
+      letter-spacing: .2px;
+    }
+
+    .muted{ color: var(--muted); }
+    .muted2{ color: var(--muted2); }
+    .small{ font-size: 13px; }
+
+    .drop{
+      border: 1px dashed rgba(255,255,255,.28);
+      background: rgba(255,255,255,.05);
+      border-radius: 16px;
+      padding: 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 14px;
+      transition: .15s ease;
+      position: relative;
+      overflow:hidden;
+    }
+    .drop::before{
+      content:"";
+      position:absolute;
+      inset:-1px;
+      background: radial-gradient(500px 140px at 30% 0%, rgba(124,92,255,.28), transparent 60%),
+                  radial-gradient(500px 140px at 70% 0%, rgba(0,212,255,.18), transparent 60%);
+      opacity:.55;
+      pointer-events:none;
+    }
+    .drop > * { position: relative; }
+
+    .drop.dragover{
+      transform: translateY(-1px);
+      border-color: rgba(124,92,255,.65);
+      background: rgba(124,92,255,.12);
+    }
+
+    .drop-left{
+      display:flex;
+      flex-direction:column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .filename{
+      font-weight: 650;
+      letter-spacing: .2px;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .filebtn{
+      display:inline-flex;
+      align-items:center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.08);
+      color: rgba(255,255,255,.9);
+      cursor:pointer;
+      transition: .15s ease;
+      user-select:none;
+      white-space:nowrap;
+    }
+    .filebtn:hover{ background: rgba(255,255,255,.12); }
+    .filebtn:active{ transform: translateY(1px); }
+
+    input[type="file"]{ display:none; }
+
+    .controls{
+      display:flex;
+      flex-direction:column;
+      gap: 14px;
+    }
+
+    .seg{
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+    }
+
+    .seg .label{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .seg .label strong{ font-size: 13px; }
+    .seg .hint{ font-size: 12px; color: var(--muted2); }
+
+    .radioRow{
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .opt{
+      flex: 1 1 220px;
+      display:flex;
+      gap: 10px;
+      align-items:flex-start;
+      padding: 12px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      cursor:pointer;
+      transition:.15s ease;
+    }
+    .opt:hover{ background: rgba(255,255,255,.08); }
+    .opt input{ margin-top: 3px; }
+
+    .opt .t{
+      display:flex;
+      flex-direction:column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .opt .t b{ font-size: 13px; }
+    .opt .t span{ font-size: 12px; color: var(--muted2); }
+
+    .actions{
+      display:flex;
+      gap: 10px;
+      align-items:center;
+      margin-top: 4px;
+    }
+
+    .primary{
+      appearance:none;
+      border:none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-weight: 700;
+      color: white;
+      cursor:pointer;
+      transition: .15s ease;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 14px 40px rgba(124,92,255,.22);
+      min-width: 220px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap: 10px;
+    }
+    .primary:disabled{
+      opacity:.45;
+      cursor:not-allowed;
+      box-shadow:none;
+    }
+    .primary:active{ transform: translateY(1px); }
+
+    .ghost{
+      appearance:none;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.88);
+      border-radius: 14px;
+      padding: 12px 14px;
+      cursor:pointer;
+      transition:.15s ease;
+      font-weight: 650;
+    }
+    .ghost:hover{ background: rgba(255,255,255,.10); }
+    .ghost:active{ transform: translateY(1px); }
+
+    .spinner{
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.35);
+      border-top-color: rgba(255,255,255,.95);
+      animation: spin .85s linear infinite;
+    }
+    @keyframes spin{ to { transform: rotate(360deg); } }
+
+    .console{
+      margin-top: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(10,14,24,.65);
+      padding: 12px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: rgba(255,255,255,.78);
+      white-space: pre-wrap;
+      min-height: 110px;
+    }
+
+    .ok{ color: var(--good); font-weight: 700; }
+    .err{ color: var(--bad); font-weight: 700; }
+
+    footer{
+      margin-top: 14px;
+      color: var(--muted2);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>冊子PDF 面付けツール</h1>
+        <div class="subtitle">
+          見開きPDF（1ページに2面）を、両面印刷→折るだけで冊子になるように面付けします。
+        </div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>PDFを選択</h2>
+
+        <div id="drop" class="drop" role="button" tabindex="0" aria-label="PDFをここにドロップ">
+          <div class="drop-left">
+            <div class="filename" id="fileName">PDFをドラッグ&ドロップ、または「ファイルを選ぶ」</div>
+            <div class="muted2 small" id="fileMeta">未選択</div>
+          </div>
+
+          <label class="filebtn">
+            <span>📄</span>
+            <span>ファイルを選ぶ</span>
+            <input type="file" id="file" accept="application/pdf" />
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="run" class="primary" disabled>
+            <span id="runIcon">⬇️</span>
+            <span id="runText">変換してダウンロード</span>
+          </button>
+          <button id="clear" class="ghost">クリア</button>
+        </div>
+
+        <div id="log" class="console">PDFを選択してください。</div>
+
+        <footer>
+        </footer>
+      </div>
+
+      <div class="card controls">
+        <h2>設定</h2>
+
+        <div class="seg">
+          <div class="label">
+            <strong>① 綴じ方向（読み進み）</strong>
+            <span class="hint">左綴じ/右綴じ</span>
+          </div>
+          <div class="radioRow">
+            <label class="opt">
+              <input type="radio" name="dir" value="ltr" checked />
+              <div class="t">
+                <b>左綴じ（左→右に進む）</b>
+                <span>外側見開き：右が表紙</span>
+              </div>
+            </label>
+
+            <label class="opt">
+              <input type="radio" name="dir" value="rtl" />
+              <div class="t">
+                <b>右綴じ（右→左に進む）</b>
+                <span>外側見開き：左が表紙</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="seg">
+          <div class="label">
+            <strong>② 表紙/裏表紙の位置（元データ）</strong>
+            <span class="hint">先頭/最後</span>
+          </div>
+          <div class="radioRow">
+            <label class="opt">
+              <input type="radio" name="coverPos" value="start" checked />
+              <div class="t">
+                <b>先頭にある</b>
+                <span>（裏表紙|表紙）→（本文…）</span>
+              </div>
+            </label>
+
+            <label class="opt">
+              <input type="radio" name="coverPos" value="end" />
+              <div class="t">
+                <b>最後にある</b>
+                <span>（…本文…）→（裏表紙|表紙）</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="seg">
+          <div class="label">
+            <strong>出力ファイル名</strong>
+            <span class="hint">自動</span>
+          </div>
+          <div class="muted small">
+            元のファイル名に <b>_MEN.pdf</b> を付けて保存します。
+          </div>
+        </div>
+
+        <div class="seg">
+          <div class="muted2 small">
+            ※ 表紙/裏表紙の見開きについては「綴じ方向」に応じて<br>
+            左綴じ：右が表紙／右綴じ：左が表紙 として扱います。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- pdf-lib -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+  <script>
+    const { PDFDocument } = PDFLib;
+
+    const fileEl = document.getElementById('file');
+    const runBtn = document.getElementById('run');
+    const clearBtn = document.getElementById('clear');
+    const logEl = document.getElementById('log');
+    const dropEl = document.getElementById('drop');
+    const fileNameEl = document.getElementById('fileName');
+    const fileMetaEl = document.getElementById('fileMeta');
+
+    const runIcon = document.getElementById('runIcon');
+    const runText = document.getElementById('runText');
+
+    const getDir = () => document.querySelector('input[name="dir"]:checked')?.value || 'ltr';
+    const getCoverPos = () => document.querySelector('input[name="coverPos"]:checked')?.value || 'end';
+
+    let inputBytes = null;
+    let originalFileName = null;
+
+    function log(msg) { logEl.textContent = msg; }
+
+    function setFileInfo(name, sizeBytes) {
+      if (!name) {
+        fileNameEl.textContent = 'PDFをドラッグ&ドロップ、または「ファイルを選ぶ」';
+        fileMetaEl.textContent = '未選択';
+        return;
+      }
+      fileNameEl.textContent = name;
+      fileMetaEl.textContent = `${Math.round(sizeBytes / 1024).toLocaleString()} KB`;
+    }
+
+    function setBusy(busy) {
+      if (busy) {
+        runBtn.disabled = true;
+        runIcon.innerHTML = '<span class="spinner"></span>';
+        runText.textContent = '変換中…';
+      } else {
+        runIcon.textContent = '⬇️';
+        runText.textContent = '変換してダウンロード';
+        runBtn.disabled = !inputBytes;
+      }
+    }
+
+    async function acceptFile(file) {
+      if (!file) return;
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        log('エラー: PDFファイルを選んでください。');
+        return;
+      }
+      inputBytes = new Uint8Array(await file.arrayBuffer());
+      originalFileName = file.name;
+      setFileInfo(file.name, file.size);
+      runBtn.disabled = false;
+      log('準備OK。設定を選んで「変換してダウンロード」を押してください。');
+    }
+
+    // file input
+    fileEl.addEventListener('change', async () => {
+      const f = fileEl.files?.[0];
+      await acceptFile(f);
+    });
+
+    // drag & drop
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropEl.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropEl.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropEl.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropEl.classList.remove('dragover');
+      });
+    });
+    dropEl.addEventListener('drop', async (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      await acceptFile(f);
+    });
+    dropEl.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter' || e.key === ' ') fileEl.click();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      inputBytes = null;
+      originalFileName = null;
+      fileEl.value = '';
+      setFileInfo(null, 0);
+      runBtn.disabled = true;
+      log('PDFを選択してください。');
+    });
+
+    // workDoc上で「見開き埋め込み」から「半ページ（幅W/2）」を作る
+    async function makeHalfPagesFromSpread(workDoc, embeddedSpread, W, H) {
+      const left = workDoc.addPage([W/2, H]);
+      left.drawPage(embeddedSpread, { x: 0, y: 0, width: W, height: H });
+
+      const right = workDoc.addPage([W/2, H]);
+      right.drawPage(embeddedSpread, { x: -W/2, y: 0, width: W, height: H });
+
+      return { left, right };
+    }
+
+    // 単ページ（幅W/2）2枚を見開き（幅W）へ合成
+    async function addSpreadFromSingles(workDoc, leftSingle, rightSingle, W, H, dir) {
+      const W2 = W / 2;
+      const spread = workDoc.addPage([W, H]);
+
+      const L = await workDoc.embedPage(leftSingle);
+      const R = await workDoc.embedPage(rightSingle);
+
+      if (dir === 'rtl') {
+        // 右とじ：左右を反転して配置
+        spread.drawPage(R, { x: 0,  y: 0, width: W2, height: H });
+        spread.drawPage(L, { x: W2, y: 0, width: W2, height: H });
+      } else {
+        // 左とじ：通常
+        spread.drawPage(L, { x: 0,  y: 0, width: W2, height: H });
+        spread.drawPage(R, { x: W2, y: 0, width: W2, height: H });
+      }
+
+      return spread;
+    }
+
+    runBtn.addEventListener('click', async () => {
+      try {
+        if (!inputBytes) return;
+
+        setBusy(true);
+        const dir = getDir();           // 'ltr' or 'rtl'
+        const coverPos = getCoverPos(); // 'start' or 'end'
+
+        log('読み込み中…');
+        const src = await PDFDocument.load(inputBytes);
+        const spreadCount = src.getPageCount();
+        if (spreadCount < 1) throw new Error('PDFにページがありません');
+
+        const { width: W, height: H } = src.getPage(0).getSize();
+
+        const workDoc = await PDFDocument.create();
+
+        log('PDFを埋め込み中…');
+        const indices = Array.from({ length: spreadCount }, (_, i) => i);
+        const embeddedSpreads = await workDoc.embedPdf(inputBytes, indices);
+
+        log('左右分割中…');
+        const halvesBySpread = [];
+        for (let i = 0; i < spreadCount; i++) {
+          halvesBySpread.push(await makeHalfPagesFromSpread(workDoc, embeddedSpreads[i], W, H));
+        }
+
+        const coverIndex = (coverPos === 'start') ? 0 : (spreadCount - 1);
+        const cover = halvesBySpread[coverIndex];
+
+        // 綴じ方向で表紙側が変わる
+        const frontCover = (dir === 'ltr') ? cover.right : cover.left;
+        const backCover  = (dir === 'ltr') ? cover.left  : cover.right;
+
+        // 本文
+        const middle = [];
+        for (let i = 0; i < spreadCount; i++) {
+          if (i === coverIndex) continue;
+          const { left, right } = halvesBySpread[i];
+          if (dir === 'ltr') middle.push(left, right);
+          else middle.push(right, left);
+        }
+
+        // 論理順：表紙, 本文..., 裏表紙
+        let logical = [frontCover, ...middle, backCover];
+
+        // 4の倍数に調整（裏表紙の直前に空白）
+        const W2 = W / 2;
+        if (logical.length % 4 !== 0) {
+          const pad = 4 - (logical.length % 4);
+          const back = logical[logical.length - 1];
+          logical = logical.slice(0, -1);
+          for (let i = 0; i < pad; i++) {
+            const blank = workDoc.addPage([W2, H]);
+            logical.push(blank);
+          }
+          logical.push(back);
+        }
+
+        const N = logical.length;
+        const sheets = N / 4;
+
+        log(`単ページ化完了: ${N}面\n面付け中…`);
+        const spreadPages = [];
+        const get = (k) => logical[k - 1];
+
+        for (let i = 0; i < sheets; i++) {
+        spreadPages.push(await addSpreadFromSingles(workDoc, get(N - 2*i), get(1 + 2*i), W, H, dir));
+        spreadPages.push(await addSpreadFromSingles(workDoc, get(2 + 2*i), get(N - 1 - 2*i), W, H, dir));
+        }
+
+        // workDoc先頭の作業ページを削除して、面付け見開きだけ残す
+        const keepCount = spreadPages.length;
+        while (workDoc.getPageCount() > keepCount) workDoc.removePage(0);
+
+        const outBytes = await workDoc.save();
+
+        const blob = new Blob([outBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+
+        const baseName = (originalFileName || 'output').replace(/\.pdf$/i, '');
+        const outName = `${baseName}_MEN.pdf`;
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = outName;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        log(`✅ 完了: ${outName}\n印刷で向きが合わない場合は「短辺とじ／長辺とじ」を切り替えてください。`);
+      } catch (e) {
+        console.error(e);
+        log(`❌ エラー:\n${e?.message || String(e)}`);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    // 初期表示
+    setFileInfo(null, 0);
+  </script>
+</body>
+</html>
